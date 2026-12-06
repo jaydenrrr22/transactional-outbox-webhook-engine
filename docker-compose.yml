@@ -35,3 +35,27 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  relay:
+    build: .
+    command: python -m app.relay
+    environment:
+      DATABASE_URL: postgresql+asyncpg://outbox:outbox_password@postgres:5432/webhook_engine
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: python -m app.worker
+    environment:
+      DATABASE_URL: postgresql+asyncpg://outbox:outbox_password@postgres:5432/webhook_engine
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
