@@ -1,0 +1,57 @@
+name: CI — Integration Tests & Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: outbox
+          POSTGRES_PASSWORD: outbox_password
+          POSTGRES_DB: webhook_engine
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U outbox -d webhook_engine"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run async integration test suite
+        env:
+          DATABASE_URL: postgresql+asyncpg://outbox:outbox_password@localhost:5433/webhook_engine
+          REDIS_URL: redis://localhost:6379/0
+        run: pytest -v
